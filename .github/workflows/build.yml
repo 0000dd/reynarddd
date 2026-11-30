@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   prepare:
-    if: ${{ github.repository_owner == 'minh-ton' }}
+    if: ${{ github.repository_owner == 'minh-ton' || github.event_name == 'workflow_dispatch' }}
     name: Select build variants
     runs-on: ubuntu-latest
     outputs:
@@ -94,6 +94,38 @@ jobs:
           ref: ${{ inputs.checkout_ref }}
           fetch-depth: 0
           submodules: false
+
+      - name: Apply app patches
+        shell: bash
+        run: |
+          shopt -s nullglob
+          version=$(sed -n 's/^CURRENT_VERSION *= *//p' browser/Configuration/Reynard.xcconfig | head -n 1)
+          # App patches belong in .github/workflows/ with a .patch name; catch any uploaded elsewhere.
+          misplaced=$(git grep -l -e '^diff --git a/browser/Reynard/' -- . ':!.github/workflows/*.patch' || true)
+          if [ -n "$misplaced" ]; then
+            echo "::error::App patch in the wrong place or with the wrong name (it must be .github/workflows/NAME.patch): $(echo "$misplaced" | tr '\n' ' ')"
+            exit 1
+          fi
+          patch_files=(.github/workflows/*.patch)
+          if [ ${#patch_files[@]} -eq 0 ]; then
+            echo "::error::No .patch files in .github/workflows/ - upload the patch next to this file."
+            exit 1
+          fi
+          for patch_file in "${patch_files[@]}"; do
+            echo "Applying $patch_file..."
+            if ! git apply --3way --whitespace=nowarn "$patch_file"; then
+              echo "::error::${patch_file##*/} does not apply to Reynard ${version:-(unknown version)} in your fork. If your fork is behind, click Sync fork and run again. Otherwise the patch needs updating for this Reynard version. Keep only one copy of each patch in .github/workflows."
+              exit 1
+            fi
+          done
+          git diff --cached --stat
+          {
+            echo "### Reynard ${version:-(unknown version)}: app patches applied"
+            for patch_file in "${patch_files[@]}"; do
+              made_for=$(sed -n 's/^Made for Reynard \([^ ]*\).*/\1/p' "$patch_file" | head -n 1)
+              echo "- \`${patch_file##*/}\`${made_for:+ (made for ${made_for})}"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up latest Xcode
         uses: maxim-lobanov/setup-xcode@v1

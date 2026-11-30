@@ -1,0 +1,67 @@
+Reynard app patch: remove the audio indicator, its mute menu and tab muting
+Made for Reynard 0.23.2 (upstream commit 7e98cc8)
+Goes in .github/workflows/ of your fork, next to build.yml.
+
+diff --git a/browser/Reynard/Client/Interface/BrowserViewController+AddressBar.swift b/browser/Reynard/Client/Interface/BrowserViewController+AddressBar.swift
+index 581ea4f..499ffe6 100644
+--- a/browser/Reynard/Client/Interface/BrowserViewController+AddressBar.swift
++++ b/browser/Reynard/Client/Interface/BrowserViewController+AddressBar.swift
+@@ -52,41 +52,15 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
+     }
+     
+     func refreshAddressBarAudioButton() {
+-        let selectedTab = tabManager.selectedTab
+-        let playingTabs = tabsPlayingAudio
+-        browserChrome.addressBar.updateAudioButton(
+-            isVisible: !playingTabs.isEmpty,
+-            isMuted: selectedTab?.isMuted == true ||
+-            (!playingTabs.isEmpty && playingTabs.allSatisfy(\.isMuted))
+-        )
+-    }
+-    
+-    private var tabsPlayingAudio: [Tab] {
+-        return tabManager.activeTabs.filter { $0.state.isPlayingAudio }
++        // The audio indicator is removed in this build.
++        browserChrome.addressBar.updateAudioButton(isVisible: false, isMuted: false)
+     }
+     
+     // MARK: - AddressBarDelegate
+     
+     func addressBarAudioMenuState(_ addressBar: AddressBar) -> AddressBarMenu.AudioState? {
+-        let playingTabs = tabsPlayingAudio
+-        guard !playingTabs.isEmpty else {
+-            return nil
+-        }
+-        
+-        let selectedTab = tabManager.selectedTab
+-        return AddressBarMenu.AudioState(
+-            playingTabs: playingTabs.map { tab in
+-                let title = tab.title.trimmingCharacters(in: .whitespacesAndNewlines)
+-                return AddressBarMenu.AudioTabItem(
+-                    id: tab.id,
+-                    title: title.isEmpty ? tab.url ?? NSLocalizedString("Untitled", comment: "") : title,
+-                    favicon: tab.favicon,
+-                    isMuted: tab.isMuted
+-                )
+-            },
+-            selectedTabID: selectedTab?.id,
+-            isSelectedTabMuted: selectedTab?.isMuted ?? false
+-        )
++        // No audio menu either: the indicator that opens it is removed in this build.
++        return nil
+     }
+     
+     func addressBarDidRequestReloadOrStop(_ addressBar: AddressBar) {
+diff --git a/browser/Reynard/Client/TabManagement/TabManager.swift b/browser/Reynard/Client/TabManagement/TabManager.swift
+index 0e5c9e3..1fffbce 100644
+--- a/browser/Reynard/Client/TabManagement/TabManager.swift
++++ b/browser/Reynard/Client/TabManagement/TabManager.swift
+@@ -419,7 +419,7 @@ final class TabManager: NSObject {
+             createdAt: snapshot.createdAt,
+             favicon: faviconStore.cachedFavicon(for: snapshot.url),
+             thumbnail: snapshot.thumbnail,
+-            isMuted: snapshot.isMuted,
++            isMuted: false, // mute controls are removed in this build
+             isPrivate: isPrivate
+         )
+         
